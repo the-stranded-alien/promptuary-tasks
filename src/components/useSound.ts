@@ -5,6 +5,8 @@ export function useSound() {
   const ctxRef = useRef<AudioContext | null>(null);
 
   const getCtx = useCallback((): AudioContext => {
+    // Before the first click after a reload browsers hold sound back, then play all of it at once
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) throw new Error("no sound yet");
     if (!ctxRef.current) {
       ctxRef.current = new AudioContext();
     }
@@ -45,7 +47,7 @@ export function useSound() {
       tone(ctx, 523, now, 0.25);          // C5
       tone(ctx, 659, now + 0.2, 0.35);   // E5
     } catch {
-      // Silently fail — AudioContext may be blocked
+      // No sound: the browser may be blocking it
     }
   }, [getCtx, tone]);
 
@@ -54,7 +56,7 @@ export function useSound() {
       const ctx = getCtx();
       tone(ctx, 440, ctx.currentTime, 0.7, 0.25); // A4, soft bell
     } catch {
-      // Silently fail
+      // No sound
     }
   }, [getCtx, tone]);
 
@@ -73,9 +75,12 @@ export function useSound() {
       osc.start(now);
       osc.stop(now + 0.03);
     } catch {
-      // Silently fail
+      // No sound
     }
   }, [getCtx]);
 
-  return { playWorkComplete, playBreakComplete, playTick };
+  /** Safari only allows sound that was set up during a click. */
+  const unlock = useCallback(() => { try { getCtx(); } catch { /* no sound */ } }, [getCtx]);
+
+  return { unlock, playWorkComplete, playBreakComplete, playTick };
 }

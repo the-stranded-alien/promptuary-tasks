@@ -73,7 +73,7 @@ export default function TimerPanel({ timerMode, timerStatus, timeRemaining, tota
         </p>
       </div>
 
-      <p className="keys muted small"><span><kbd>Space</kbd> start or pause</span><span><kbd>R</kbd> reset</span><span><kbd>N</kbd> next</span></p>
+      <p className="timer-keys muted small"><span><kbd>Space</kbd> start or pause</span><span><kbd>R</kbd> reset</span><span><kbd>N</kbd> next</span><span><kbd>?</kbd> help</span></p>
     </section>
   );
 }

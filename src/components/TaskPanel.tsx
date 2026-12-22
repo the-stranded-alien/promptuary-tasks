@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
 import { ChevronDown, ChevronRight, ListIcon, Lock, Plus } from "@/icons";
 import { formatDuration, groupByDate, MODE_LABELS } from "@/lib/timer";
 import TaskItem from "./TaskItem";
@@ -7,6 +7,7 @@ import type { Session, Task } from "./types";
 
 interface Props {
   tasks: Task[];
+  inputRef: RefObject<HTMLInputElement | null>;
   sessions: Session[];
   activeTaskId: string | null;
   onSetActive: (id: string | null) => void;
@@ -15,11 +16,10 @@ interface Props {
   onToggleComplete: (id: string) => void;
 }
 
-export default function TaskPanel({ tasks, sessions, activeTaskId, onSetActive, onAddTask, onDeleteTask, onToggleComplete }: Props) {
+export default function TaskPanel({ tasks, inputRef, sessions, activeTaskId, onSetActive, onAddTask, onDeleteTask, onToggleComplete }: Props) {
   const [input, setInput] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const open = tasks.filter((t) => !t.completed);
   const done = tasks.filter((t) => t.completed);
@@ -53,7 +53,7 @@ export default function TaskPanel({ tasks, sessions, activeTaskId, onSetActive, 
       </div>
 
       <form className="add" onSubmit={add}>
-        <input ref={inputRef} className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Add a task" aria-label="New task" enterKeyHint="done" maxLength={300} />
+        <input ref={inputRef} className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Add a task" aria-label="New task" aria-keyshortcuts="A" enterKeyHint="done" maxLength={300} />
         <button type="submit" className="btn btn-primary" disabled={!input.trim()}><Plus size={14} variant="outline" /> Add</button>
       </form>
 
@@ -82,7 +82,7 @@ export default function TaskPanel({ tasks, sessions, activeTaskId, onSetActive, 
         </button>
         {showHistory && (
           <div className="history">
-            {sessions.length === 0 && <p className="muted small">Sessions you finish show up here. The last 100 are kept.</p>}
+            {sessions.length === 0 && <p className="muted small">Sessions you finish show up here. The last 1,000 are kept.</p>}
             {groupByDate(sessions).map(({ label, items }) => (
               <section key={label}>
                 <h3 className="eyebrow">{label}</h3>

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS as S, type Session } from "@/components/types";
-import { focusToday, formatDuration, formatTime, groupByDate, modeDuration, nextPhase, secondsLeft } from "./timer";
-import { RELEASES } from "./releases";
+import { focusToday, formatDuration, formatTime, FRESH_TIMER, groupByDate, isTimer, modeDuration, nextPhase, pause, play, secondsLeft, view } from "./timer";
+import { APP_VERSION, RELEASES } from "./releases";
 
 const at = (iso: string, over: Partial<Session> = {}): Session => ({ id: iso, taskId: null, taskTitle: "x", type: "work", duration: 1500, completedAt: new Date(iso).getTime(), ...over });
 
@@ -24,6 +24,24 @@ describe("timer rules", () => {
     expect(nextPhase("work", 3, false, S)).toEqual({ mode: "short-break", completed: 3 });
     expect(nextPhase("work", 4, false, S)).toEqual({ mode: "short-break", completed: 4 });
   });
+  it("starts, pauses and carries on from the saved state", () => {
+    const run = play(FRESH_TIMER, S, 1000);
+    expect(run).toMatchObject({ status: "running", total: 1500, endAt: 1_501_000 });
+    expect(view(run, S, 61_000).left).toBe(1440);
+    const held = pause(run, 61_000);
+    expect(view(held, S, 9_999_999).left).toBe(1440);
+    expect(play(held, S, 100_000).endAt).toBe(1_540_000);
+    expect(play(run, S, 5_000)).toBe(run);
+  });
+  it("uses new lengths only for a session that hasn't started", () => {
+    const longer = { ...S, workDuration: 50 };
+    expect(view(FRESH_TIMER, longer, 0).total).toBe(3000);
+    expect(view(play(FRESH_TIMER, S, 0), longer, 0).total).toBe(1500);
+  });
+  it("doesn't trust a damaged timer", () => {
+    expect(isTimer(FRESH_TIMER)).toBe(true);
+    for (const bad of [null, [], {}, { ...FRESH_TIMER, mode: "nap" }, { ...FRESH_TIMER, endAt: null }]) expect(isTimer(bad)).toBe(false);
+  });
   it("formats time", () => {
     expect(formatTime(1500)).toBe("25:00");
     expect(formatTime(3600)).toBe("60:00");
@@ -37,6 +55,8 @@ describe("timer rules", () => {
     expect(focusToday(list, now)).toEqual({ count: 1, seconds: 1500 });
   });
   it("has release notes for this version", () => {
+    expect(APP_VERSION).toBe(RELEASES[0].version);
+    for (const r of RELEASES) expect(r.notes.length).toBeLessThanOrEqual(4);
     expect(RELEASES[0].version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   });
 });

@@ -1,7 +1,20 @@
-// Release notes, newest first (Settings → What's new). The first entry is the shipped version.
+// Release notes, newest first (Settings → Versions). The first entry is the shipped version.
+export const APP_VERSION = "0.3.0";
 export const RELEASES = [
   {
+    version: "0.3.0",
+    date: "2026-12-23",
+    title: "Backups, offline, and one timer",
+    notes: [
+      "Back up your tasks and history to a file, and restore them in any browser.",
+      "The timer keeps going when you reload, and shows the same time in every tab.",
+      "Tasks opens without a connection, and you can install it as an app.",
+      "Press ⌘K or Ctrl+K to find a task or an action, and ? for help. Settings has a new look, a theme that follows your device, and an optional notification.",
+    ],
+  },
+  {
     version: "0.2.0",
+    date: "2026-12-22",
     title: "The Promptuary look",
     notes: [
       "Tasks now shares its logo, colours and type with the other Promptuary apps. Its colour is coral, and breaks are teal.",

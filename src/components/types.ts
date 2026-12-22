@@ -28,6 +28,7 @@ export interface Settings {
   autoStartPomodoros: boolean;
   sound: boolean;
   tick: boolean;
+  notify: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -39,4 +40,5 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStartPomodoros: false,
   sound: true,
   tick: false,
+  notify: false,
 };

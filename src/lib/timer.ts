@@ -1,5 +1,5 @@
 // Timer rules with no React in them, so they can be tested directly.
-import type { Session, Settings, TimerMode } from "@/components/types";
+import type { Session, Settings, TimerMode, TimerStatus } from "@/components/types";
 
 export const MODE_LABELS: Record<TimerMode, string> = {
   work: "Focus",
@@ -11,6 +11,40 @@ export function modeDuration(mode: TimerMode, s: Settings): number {
   if (mode === "work") return s.workDuration * 60;
   return (mode === "short-break" ? s.shortBreak : s.longBreak) * 60;
 }
+
+/** The one timer, shared by every tab. While idle, its length comes from the settings. */
+export interface TimerState {
+  status: TimerStatus; mode: TimerMode;
+  /** Focus sessions finished today. */
+  completed: number;
+  /** The selected task. */
+  taskId: string | null;
+  /** In seconds: the whole session, and what was left when it was paused. */
+  total: number; left: number;
+  /** When a running session ends, by the clock, so a sleeping tab doesn't drift. */
+  endAt: number;
+  /** When it last changed. */
+  at: number;
+}
+export const FRESH_TIMER: TimerState = { status: "idle", mode: "work", completed: 0, taskId: null, total: 0, left: 0, endAt: 0, at: 0 };
+
+export function isTimer(v: unknown): v is TimerState {
+  const t = v as TimerState;
+  return !!t && typeof t === "object" && ["idle", "running", "paused"].includes(t.status) && t.mode in MODE_LABELS
+    && [t.completed, t.total, t.left, t.endAt, t.at].every(Number.isFinite) && (t.taskId === null || typeof t.taskId === "string");
+}
+
+export function view(t: TimerState, s: Settings, now: number): { total: number; left: number } {
+  if (t.status === "idle") { const total = modeDuration(t.mode, s); return { total, left: total }; }
+  return { total: t.total, left: t.status === "paused" ? t.left : Math.min(t.total, secondsLeft(t.endAt, now)) };
+}
+export function play(t: TimerState, s: Settings, now: number): TimerState {
+  if (t.status === "running") return t;
+  const { total, left } = view(t, s, now);
+  return { ...t, status: "running", total, left, endAt: now + left * 1000, at: now };
+}
+export const pause = (t: TimerState, now: number): TimerState =>
+  (t.status === "running" ? { ...t, status: "paused", left: Math.max(1, Math.min(t.total, secondsLeft(t.endAt, now))), at: now } : t);
 
 /** Whole seconds left until a wall-clock end time. */
 export const secondsLeft = (endAt: number, now: number) => Math.max(0, Math.ceil((endAt - now) / 1000));
@@ -34,7 +68,7 @@ export function formatDuration(secs: number): string {
   return `${s}s`;
 }
 
-const dayStart = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+export const dayStart = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 
 export function groupByDate(sessions: Session[], now = Date.now()) {
   const today = dayStart(now);
