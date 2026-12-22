@@ -1,0 +1,325 @@
+@import "tailwindcss";
+
+/* ── CSS Variables ──────────────────────────────────────── */
+
+:root {
+  --pm-bg:           #ffffff;
+  --pm-bg-panel:     #f7f7f8;
+  --pm-border:       #e5e5e5;
+  --pm-text:         #1a1a1a;
+  --pm-muted:        #888888;
+  --pm-primary:      #e85d4a;
+  --pm-primary-light:#fde8e5;
+  --pm-surface-hover:#f0f0f0;
+  --pm-green:        #22c55e;
+  --pm-green-light:  #dcfce7;
+  --pm-tomato:       #e85d4a;
+}
+
+html[data-theme="dark"] {
+  --pm-bg:           #1a1a1a;
+  --pm-bg-panel:     #141414;
+  --pm-border:       #2e2e2e;
+  --pm-text:         #e8e8e8;
+  --pm-muted:        #666666;
+  --pm-primary:      #ff7b6b;
+  --pm-primary-light:#3d1a16;
+  --pm-surface-hover:#2a2a2a;
+  --pm-green:        #4ade80;
+  --pm-green-light:  #0f2d1a;
+}
+
+html[data-mode="break"] {
+  --pm-primary:       var(--pm-green);
+  --pm-primary-light: var(--pm-green-light);
+}
+
+/* ── Reset ──────────────────────────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--pm-bg);
+  color: var(--pm-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
+
+.app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.task-panel {
+  width: 300px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--pm-border);
+  background: var(--pm-bg-panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.timer-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--pm-bg);
+  overflow: hidden;
+}
+
+.panel-header {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--pm-border);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ── Scrollbars ─────────────────────────────────────────── */
+
+.scroll-area {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pm-border) transparent;
+}
+
+.scroll-area::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-area::-webkit-scrollbar-thumb {
+  background: var(--pm-border);
+  border-radius: 2px;
+}
+
+/* ── Task item ──────────────────────────────────────────── */
+
+.task-item {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  height: 44px;
+  gap: 8px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
+  flex-shrink: 0;
+}
+
+.task-item:hover {
+  background: var(--pm-surface-hover);
+}
+
+.task-item.active {
+  border-left-color: var(--pm-primary);
+  background: var(--pm-primary-light);
+}
+
+/* ── Icon button ────────────────────────────────────────── */
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--pm-muted);
+  transition: background 0.12s, color 0.12s;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background: var(--pm-surface-hover);
+  color: var(--pm-text);
+}
+
+/* ── Mode tab ───────────────────────────────────────────── */
+
+.mode-tab {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--pm-muted);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.mode-tab:hover {
+  background: var(--pm-surface-hover);
+  color: var(--pm-text);
+}
+
+.mode-tab.active {
+  background: var(--pm-primary);
+  color: #fff;
+}
+
+/* ── Primary play button ────────────────────────────────── */
+
+.play-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  background: var(--pm-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+
+.play-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+}
+
+.play-btn:active {
+  transform: scale(0.97);
+}
+
+/* ── Session dot ────────────────────────────────────────── */
+
+.session-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--pm-primary);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.session-dot.filled {
+  background: var(--pm-primary);
+}
+
+/* ── Toggle switch ──────────────────────────────────────── */
+
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--pm-border);
+  transition: background 0.2s;
+  cursor: pointer;
+}
+
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+
+.toggle input:checked + .toggle-track {
+  background: var(--pm-primary);
+}
+
+.toggle input:checked + .toggle-track::after {
+  transform: translateX(16px);
+}
+
+.toggle.disabled .toggle-track {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Number input ───────────────────────────────────────── */
+
+.num-input {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.num-input label {
+  font-size: 12px;
+  color: var(--pm-muted);
+}
+
+.num-input input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  background: var(--pm-bg);
+  color: var(--pm-text);
+  padding: 0 10px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.num-input input:focus {
+  border-color: var(--pm-primary);
+}
+
+/* ── History section ────────────────────────────────────── */
+
+.history-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
