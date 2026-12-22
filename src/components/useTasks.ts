@@ -1,84 +1,34 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { nanoid } from "nanoid";
+import { readJSON, writeJSON } from "./storage";
 import type { Task } from "./types";
 
 const KEY = "pm-tasks";
 
-function load(): Task[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Task[]) : [];
-  } catch {
-    return [];
-  }
-}
+// The app renders only in the browser (see PomodoroApp), so state can start from storage.
+export function useTasks(onSaveFailed: () => void) {
+  const [tasks, setTasks] = useState<Task[]>(() => readJSON<Task[]>(KEY, [], Array.isArray));
 
-function save(tasks: Task[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(tasks));
-  } catch { /* quota */ }
-}
-
-export function useTasks() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-
-  useEffect(() => {
-    setTasks(load());
-  }, []);
-
-  useEffect(() => {
-    save(tasks);
-  }, [tasks]);
+  useEffect(() => { if (!writeJSON(KEY, tasks)) onSaveFailed(); }, [tasks, onSaveFailed]);
 
   const addTask = useCallback((title: string) => {
     if (!title.trim()) return;
-    setTasks((prev) => [
-      ...prev,
-      {
-        id: nanoid(),
-        title: title.trim(),
-        estimatedPomodoros: 1,
-        donePomodoros: 0,
-        completed: false,
-        createdAt: Date.now(),
-      },
-    ]);
+    setTasks((prev) => [...prev, { id: nanoid(), title: title.trim(), estimatedPomodoros: 1, donePomodoros: 0, completed: false, createdAt: Date.now() }]);
   }, []);
 
-  const deleteTask = useCallback((id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+  const deleteTask = useCallback((id: string) => setTasks((prev) => prev.filter((t) => t.id !== id)), []);
+
+  /** Undo a delete: put the task back where it was. */
+  const restoreTask = useCallback((task: Task, index: number) => {
+    setTasks((prev) => (prev.some((t) => t.id === task.id) ? prev : [...prev.slice(0, index), task, ...prev.slice(index)]));
   }, []);
 
-  const toggleComplete = useCallback((id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
-    );
-  }, []);
+  const patch = (id: string, change: (t: Task) => Partial<Task>) =>
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...change(t) } : t)));
 
-  const incrementDone = useCallback((id: string) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, donePomodoros: t.donePomodoros + 1 } : t
-      )
-    );
-  }, []);
+  const toggleComplete = useCallback((id: string) => patch(id, (t) => ({ completed: !t.completed })), []);
+  const incrementDone = useCallback((id: string) => patch(id, (t) => ({ donePomodoros: t.donePomodoros + 1 })), []);
 
-  const updateEstimate = useCallback((id: string, delta: number) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              estimatedPomodoros: Math.max(
-                1,
-                Math.min(8, t.estimatedPomodoros + delta)
-              ),
-            }
-          : t
-      )
-    );
-  }, []);
-
-  return { tasks, addTask, deleteTask, toggleComplete, incrementDone, updateEstimate };
+  return { tasks, addTask, deleteTask, restoreTask, toggleComplete, incrementDone };
 }

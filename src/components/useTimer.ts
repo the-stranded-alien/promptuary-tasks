@@ -1,191 +1,97 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { modeDuration, nextPhase, secondsLeft } from "@/lib/timer";
 import type { Settings, TimerMode, TimerStatus } from "./types";
 
-interface UseTimerOptions {
+interface Options {
   settings: Settings;
+  /** A phase ended with time spent on it, by finishing or by skipping. */
   onSessionComplete: (type: TimerMode, duration: number) => void;
   onPlaySound: (type: "work" | "break") => void;
   onPlayTick: () => void;
 }
 
-function modeDuration(mode: TimerMode, s: Settings): number {
-  if (mode === "work") return s.workDuration * 60;
-  if (mode === "short-break") return s.shortBreak * 60;
-  return s.longBreak * 60;
-}
+interface State { status: TimerStatus; mode: TimerMode; timeRemaining: number; totalTime: number; completedPomodoros: number }
 
-export function useTimer({
-  settings,
-  onSessionComplete,
-  onPlaySound,
-  onPlayTick,
-}: UseTimerOptions) {
-  const [status, setStatus] = useState<TimerStatus>("idle");
-  const [mode, setModeState] = useState<TimerMode>("work");
-  const [timeRemaining, setTimeRemaining] = useState(
-    () => settings.workDuration * 60
-  );
-  const [totalTime, setTotalTime] = useState(() => settings.workDuration * 60);
-  const [completedPomodoros, setCompletedPomodoros] = useState(0);
-
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Mutable ref that always holds latest values — safe to read inside callbacks
-  const live = useRef({
-    status,
-    mode,
-    timeRemaining,
-    totalTime,
-    completedPomodoros,
-    settings,
-    onSessionComplete,
-    onPlaySound,
-    onPlayTick,
+export function useTimer(options: Options) {
+  const { settings } = options;
+  const [state, setState] = useState<State>(() => {
+    const total = modeDuration("work", settings);
+    return { status: "idle", mode: "work", timeRemaining: total, totalTime: total, completedPomodoros: 0 };
   });
-  live.current = {
-    status,
-    mode,
-    timeRemaining,
-    totalTime,
-    completedPomodoros,
-    settings,
-    onSessionComplete,
-    onPlaySound,
-    onPlayTick,
-  };
 
-  const stopInterval = useCallback(() => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+  // The latest values, for callbacks and the interval
+  const live = useRef(state);
+  const opts = useRef(options);
+  useEffect(() => { opts.current = options; });
+  // A running timer counts to a wall-clock time, so throttled background tabs don't drift
+  const endAt = useRef(0);
+
+  const update = useCallback((patch: Partial<State>) => {
+    live.current = { ...live.current, ...patch };
+    setState(live.current);
   }, []);
 
-  const startInterval = useCallback(() => {
-    stopInterval();
-    intervalRef.current = setInterval(() => {
-      const { settings: s } = live.current;
-      if (s.sound && s.tick) live.current.onPlayTick();
-      setTimeRemaining((prev) => Math.max(0, prev - 1));
-    }, 1000);
-  }, [stopInterval]);
+  const advance = useCallback((elapsed: number) => {
+    const { mode, completedPomodoros } = live.current;
+    const { settings: s, onSessionComplete, onPlaySound } = opts.current;
+    const counted = elapsed > 0;
+    if (counted) {
+      onPlaySound(mode === "work" ? "work" : "break");
+      onSessionComplete(mode, elapsed);
+    }
+    const next = nextPhase(mode, completedPomodoros, counted, s);
+    const total = modeDuration(next.mode, s);
+    const auto = counted && (next.mode === "work" ? s.autoStartPomodoros : s.autoStartBreaks);
+    endAt.current = Date.now() + total * 1000;
+    update({ mode: next.mode, completedPomodoros: next.completed, totalTime: total, timeRemaining: total, status: auto ? "running" : "idle" });
+  }, [update]);
 
-  // Advance to the next phase (called on natural completion or skip)
-  const advance = useCallback(
-    (elapsedOverride?: number) => {
-      stopInterval();
-      const {
-        mode: m,
-        totalTime: t,
-        timeRemaining: tr,
-        completedPomodoros: cp,
-        settings: s,
-        onSessionComplete: osc,
-        onPlaySound: ops,
-      } = live.current;
-
-      const elapsed = elapsedOverride ?? t - tr;
-      ops(m === "work" ? "work" : "break");
-      osc(m, elapsed > 0 ? elapsed : t);
-
-      let nextCompleted = cp;
-      let nextMode: TimerMode;
-
-      if (m === "work") {
-        nextCompleted = cp + 1;
-        nextMode =
-          nextCompleted % s.pomodorosUntilLong === 0
-            ? "long-break"
-            : "short-break";
-      } else {
-        nextMode = "work";
-      }
-
-      const nextDuration = modeDuration(nextMode, s);
-      const autoStart =
-        nextMode === "work" ? s.autoStartPomodoros : s.autoStartBreaks;
-
-      setCompletedPomodoros(nextCompleted);
-      setModeState(nextMode);
-      setTotalTime(nextDuration);
-      setTimeRemaining(nextDuration);
-      setStatus(autoStart ? "running" : "idle");
-
-      if (autoStart) {
-        // start new interval after state is committed
-        setTimeout(() => startInterval(), 0);
-      }
-    },
-    [stopInterval, startInterval]
-  );
-
-  // Detect natural completion
   useEffect(() => {
-    if (timeRemaining !== 0 || status !== "running") return;
-    advance(live.current.totalTime);
-  }, [timeRemaining, status, advance]);
+    if (state.status !== "running") return;
+    const check = () => {
+      if (live.current.status !== "running") return;
+      const left = secondsLeft(endAt.current, Date.now());
+      if (left === 0) advance(live.current.totalTime);
+      else if (left !== live.current.timeRemaining) {
+        update({ timeRemaining: left });
+        opts.current.onPlayTick();
+      }
+    };
+    const id = setInterval(check, 250);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", check); };
+  }, [state.status, advance, update]);
 
   const play = useCallback(() => {
     if (live.current.status === "running") return;
-    setStatus("running");
-    startInterval();
-  }, [startInterval]);
+    endAt.current = Date.now() + live.current.timeRemaining * 1000;
+    update({ status: "running" });
+  }, [update]);
 
   const pause = useCallback(() => {
-    stopInterval();
-    setStatus("paused");
-  }, [stopInterval]);
+    if (live.current.status === "running") update({ status: "paused", timeRemaining: Math.max(1, secondsLeft(endAt.current, Date.now())) });
+  }, [update]);
 
-  const reset = useCallback(() => {
-    stopInterval();
-    setStatus("idle");
-    setTimeRemaining(live.current.totalTime);
-  }, [stopInterval]);
+  const reset = useCallback(() => update({ status: "idle", timeRemaining: live.current.totalTime }), [update]);
 
-  const skipForward = useCallback(() => {
-    const { totalTime: t, timeRemaining: tr } = live.current;
-    advance(t - tr);
-  }, [advance]);
+  const skipForward = useCallback(() => advance(live.current.totalTime - live.current.timeRemaining), [advance]);
 
-  const changeMode = useCallback(
-    (newMode: TimerMode) => {
-      stopInterval();
-      const duration = modeDuration(newMode, live.current.settings);
-      setStatus("idle");
-      setModeState(newMode);
-      setTotalTime(duration);
-      setTimeRemaining(duration);
-    },
-    [stopInterval]
-  );
+  const changeMode = useCallback((mode: TimerMode) => {
+    const total = modeDuration(mode, opts.current.settings);
+    update({ status: "idle", mode, totalTime: total, timeRemaining: total });
+  }, [update]);
 
-  // Proportional resize when duration settings change
+  // When a length changes in Settings, keep the same share of the session left
+  const { workDuration, shortBreak, longBreak } = settings;
   useEffect(() => {
-    const { mode: m, status: st, totalTime: t, timeRemaining: tr } = live.current;
-    const newTotal = modeDuration(m, settings);
-    setTotalTime(newTotal);
-    if (st === "idle") {
-      setTimeRemaining(newTotal);
-    } else {
-      const ratio = t > 0 ? tr / t : 1;
-      setTimeRemaining(Math.max(1, Math.round(newTotal * ratio)));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.workDuration, settings.shortBreak, settings.longBreak]);
+    const { mode, status, totalTime, timeRemaining } = live.current;
+    const total = (mode === "work" ? workDuration : mode === "short-break" ? shortBreak : longBreak) * 60;
+    if (total === totalTime) return;
+    const left = status === "idle" ? total : Math.max(1, Math.round((total * timeRemaining) / totalTime));
+    endAt.current = Date.now() + left * 1000;
+    update({ totalTime: total, timeRemaining: left });
+  }, [workDuration, shortBreak, longBreak, update]);
 
-  // Cleanup on unmount
-  useEffect(() => () => stopInterval(), [stopInterval]);
-
-  return {
-    status,
-    mode,
-    timeRemaining,
-    totalTime,
-    completedPomodoros,
-    play,
-    pause,
-    reset,
-    skipForward,
-    changeMode,
-  };
+  return { ...state, play, pause, reset, skipForward, changeMode };
 }

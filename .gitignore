@@ -15,3 +15,6 @@ yarn-error.log*
 # Local settings
 .claude/settings.local.json
 *.tsbuildinfo
+
+# Check screenshots
+e2e/out/

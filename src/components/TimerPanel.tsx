@@ -1,14 +1,8 @@
 "use client";
-import { useEffect } from "react";
-import {
-  SkipBack,
-  SkipForward,
-  Play,
-  Pause,
-  Moon,
-  Sun,
-} from "lucide-react";
-import type { TimerMode, TimerStatus, Task } from "./types";
+import { Pause, Play, Reset, Skip } from "@/icons";
+import { formatDuration, formatTime, MODE_LABELS } from "@/lib/timer";
+import { IconButton } from "./ui";
+import type { Task, TimerMode, TimerStatus } from "./types";
 
 interface Props {
   timerMode: TimerMode;
@@ -18,259 +12,68 @@ interface Props {
   completedPomodoros: number;
   pomodorosUntilLong: number;
   activeTask: Task | null;
-  theme: "light" | "dark";
+  today: { count: number; seconds: number };
   onPlay: () => void;
   onPause: () => void;
   onReset: () => void;
   onSkipForward: () => void;
   onChangeMode: (mode: TimerMode) => void;
-  onToggleTheme: () => void;
 }
 
-const RING_SIZE = 220;
-const RING_STROKE = 6;
-const RING_R = RING_SIZE / 2 - RING_STROKE / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RING_R;
+const SIZE = 320, STROKE = 14, R = (SIZE - STROKE) / 2, C = 2 * Math.PI * R;
+const MODES: TimerMode[] = ["work", "short-break", "long-break"];
 
-const MODE_LABELS: Record<TimerMode, string> = {
-  work: "Pomodoro",
-  "short-break": "Short Break",
-  "long-break": "Long Break",
-};
-
-function formatTime(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-export default function TimerPanel({
-  timerMode,
-  timerStatus,
-  timeRemaining,
-  totalTime,
-  completedPomodoros,
-  pomodorosUntilLong,
-  activeTask,
-  theme,
-  onPlay,
-  onPause,
-  onReset,
-  onSkipForward,
-  onChangeMode,
-  onToggleTheme,
-}: Props) {
-  const isRunning = timerStatus === "running";
-  const progress = totalTime > 0 ? timeRemaining / totalTime : 1;
-  const dashOffset = CIRCUMFERENCE * (1 - progress);
-  const dotsInCycle = completedPomodoros % pomodorosUntilLong;
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        isRunning ? onPause() : onPlay();
-      } else if (e.code === "KeyR") {
-        onReset();
-      } else if (e.code === "KeyN") {
-        onSkipForward();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isRunning, onPlay, onPause, onReset, onSkipForward]);
+export default function TimerPanel({ timerMode, timerStatus, timeRemaining, totalTime, completedPomodoros, pomodorosUntilLong, activeTask, today, onPlay, onPause, onReset, onSkipForward, onChangeMode }: Props) {
+  const running = timerStatus === "running";
+  const isBreak = timerMode !== "work";
+  const left = totalTime > 0 ? timeRemaining / totalTime : 1;
+  // During a long break the round is complete, so every dot stays filled
+  const inRound = timerMode === "long-break" && completedPomodoros > 0 ? pomodorosUntilLong : completedPomodoros % pomodorosUntilLong;
 
   return (
-    <div className="timer-panel">
-      {/* Top bar — 44px, in normal flow */}
-      <div className="panel-header" style={{ justifyContent: "flex-end" }}>
-        <button
-          className="icon-btn"
-          onClick={onToggleTheme}
-          aria-label="Toggle theme"
-        >
-          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
+    <section className="timer" data-mode={isBreak ? "break" : "work"} aria-label="Timer">
+      <div className="segmented" role="group" aria-label="Session type">
+        {MODES.map((m) => (
+          <button key={m} type="button" aria-pressed={timerMode === m} onClick={() => onChangeMode(m)}>{MODE_LABELS[m]}</button>
+        ))}
       </div>
 
-      {/* Timer area — fills remaining height, centered */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 28,
-          padding: "24px 0",
-        }}
-      >
-        {/* Mode tabs */}
-        <div
-          style={{
-            display: "flex",
-            gap: 4,
-            background: "var(--pm-bg-panel)",
-            borderRadius: 9999,
-            padding: 4,
-          }}
-          role="tablist"
-        >
-          {(["work", "short-break", "long-break"] as TimerMode[]).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={timerMode === m}
-              className={`mode-tab${timerMode === m ? " active" : ""}`}
-              onClick={() => onChangeMode(m)}
-            >
-              {MODE_LABELS[m]}
-            </button>
-          ))}
+      <div className="dial">
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+          <defs>
+            <linearGradient id="prism" x1="0" y1="0" x2="1" y2="1">
+              <stop className="p1" offset="0" /><stop className="p2" offset=".38" /><stop className="p3" offset=".62" /><stop className="p4" offset="1" />
+            </linearGradient>
+          </defs>
+          <circle className="dial-track" cx={SIZE / 2} cy={SIZE / 2} r={R} strokeWidth={STROKE} />
+          <circle className="dial-bar" cx={SIZE / 2} cy={SIZE / 2} r={R} strokeWidth={STROKE} strokeDasharray={C} strokeDashoffset={C * (1 - left)} transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} />
+        </svg>
+        <div className="dial-text">
+          <span className="eyebrow">{MODE_LABELS[timerMode]}{timerStatus === "paused" ? ", paused" : ""}</span>
+          <span className="clock" role="timer" aria-label={`${formatTime(timeRemaining)} left`}>{formatTime(timeRemaining)}</span>
+          <span className="now">{isBreak ? "Time to rest" : activeTask?.title ?? "No task selected"}</span>
         </div>
+      </div>
 
-        {/* SVG ring with time overlay */}
-        <div style={{ position: "relative", width: RING_SIZE, height: RING_SIZE }}>
-          <svg
-            width={RING_SIZE}
-            height={RING_SIZE}
-            viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-            style={{ transform: "rotate(-90deg)" }}
-            aria-hidden="true"
-          >
-            {/* Track */}
-            <circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_R}
-              fill="none"
-              stroke="var(--pm-border)"
-              strokeWidth={RING_STROKE}
-            />
-            {/* Progress arc */}
-            <circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_R}
-              fill="none"
-              stroke="var(--pm-primary)"
-              strokeWidth={RING_STROKE}
-              strokeLinecap="round"
-              strokeDasharray={CIRCUMFERENCE}
-              strokeDashoffset={dashOffset}
-              style={{ transition: "stroke-dashoffset 0.95s linear" }}
-            />
-          </svg>
+      <div className="controls">
+        <IconButton label="Reset (R)" aria-keyshortcuts="R" icon={Reset} size={20} onClick={onReset} />
+        <button type="button" className="btn btn-primary btn-start" aria-keyshortcuts="Space" onClick={running ? onPause : onPlay}>
+          {running ? <Pause size={20} variant="filled" /> : <Play size={20} variant="filled" />}
+          {running ? "Pause" : timerStatus === "paused" ? "Resume" : isBreak ? "Start break" : "Start focus"}
+        </button>
+        <IconButton label="Skip to next (N)" aria-keyshortcuts="N" icon={Skip} className="tip-end" size={20} onClick={onSkipForward} />
+      </div>
 
-          {/* Time + task name, centered over ring */}
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 52,
-                fontFamily: "ui-monospace, 'Cascadia Code', 'Source Code Pro', monospace",
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                color: "var(--pm-text)",
-                fontVariantNumeric: "tabular-nums",
-                lineHeight: 1,
-              }}
-            >
-              {formatTime(timeRemaining)}
-            </span>
-            <span
-              style={{
-                fontSize: 12,
-                color: "var(--pm-muted)",
-                maxWidth: 140,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                textAlign: "center",
-              }}
-            >
-              {activeTask
-                ? activeTask.title.slice(0, 24)
-                : "No task selected"}
-            </span>
-          </div>
+      <div className="round">
+        <div className="dots" role="img" aria-label={`${inRound} of ${pomodorosUntilLong} sessions before a long break`}>
+          {Array.from({ length: pomodorosUntilLong }, (_, i) => <span key={i} data-on={i < inRound || undefined} />)}
         </div>
-
-        {/* Controls */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-          }}
-        >
-          {/* Skip back (reset) */}
-          <button
-            className="icon-btn"
-            style={{ width: 40, height: 40 }}
-            onClick={onReset}
-            aria-label="Reset timer (R)"
-          >
-            <SkipBack size={18} />
-          </button>
-
-          {/* Play / Pause */}
-          <button
-            className="play-btn"
-            onClick={isRunning ? onPause : onPlay}
-            aria-label={isRunning ? "Pause (Space)" : "Play (Space)"}
-          >
-            {isRunning ? <Pause size={22} fill="#fff" /> : <Play size={22} fill="#fff" />}
-          </button>
-
-          {/* Skip forward */}
-          <button
-            className="icon-btn"
-            style={{ width: 40, height: 40 }}
-            onClick={onSkipForward}
-            aria-label="Skip to next (N)"
-          >
-            <SkipForward size={18} />
-          </button>
-        </div>
-
-        {/* Session dots */}
-        <div
-          style={{ display: "flex", gap: 10, alignItems: "center" }}
-          aria-label={`${dotsInCycle} of ${pomodorosUntilLong} pomodoros completed`}
-        >
-          {Array.from({ length: pomodorosUntilLong }).map((_, i) => (
-            <div
-              key={i}
-              className={`session-dot${i < dotsInCycle ? " filled" : ""}`}
-            />
-          ))}
-        </div>
-
-        {/* Keyboard hint */}
-        <p
-          style={{
-            fontSize: 11,
-            color: "var(--pm-muted)",
-            margin: 0,
-            letterSpacing: "0.01em",
-          }}
-        >
-          Space · play/pause &nbsp;·&nbsp; R · reset &nbsp;·&nbsp; N · next
+        <p className="muted small">
+          {today.count === 0 ? "No focus sessions yet today" : <>Today: <b>{today.count} {today.count === 1 ? "session" : "sessions"}</b>, <span className="mono">{formatDuration(today.seconds)}</span> of focus</>}
         </p>
       </div>
-    </div>
+
+      <p className="keys muted small"><span><kbd>Space</kbd> start or pause</span><span><kbd>R</kbd> reset</span><span><kbd>N</kbd> next</span></p>
+    </section>
   );
 }
