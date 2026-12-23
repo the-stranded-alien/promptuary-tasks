@@ -11,7 +11,8 @@ export const metadata: Metadata = {
   description: "A focus timer with a task list. Work in short sessions with breaks between them. Free, private, no account.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/favicon.svg", apple: "/apple-touch-icon.png" },
-  openGraph: { siteName: "Promptuary Tasks", title: "Promptuary Tasks: a private focus timer with a task list", description: "Work in short sessions, with your tasks beside the timer. It all stays on your device.", url: "/", images: ["/icon-512.png"] },
+  alternates: { canonical: "/" },
+  openGraph: { siteName: "Promptuary Tasks", title: "Promptuary Tasks: a private focus timer with a task list", description: "Work in short sessions, with your tasks beside the timer. It all stays on your device.", url: "/", images: [{ url: "/share.png", width: 1200, height: 630, alt: "Promptuary Tasks: logo and address" }] },
 };
 
 export const viewport: Viewport = {
